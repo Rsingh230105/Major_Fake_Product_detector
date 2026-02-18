@@ -118,7 +118,7 @@ class UserFriendlyReportGenerator:
             }
         else:  # FAKE
             return {
-                'message': 'Product failed important safety checks such as barcode or license validation.',
+                'message': 'Product authenticity could not be confirmed by ML image analysis.',
                 'disclaimer': 'This result is based on automated verification.'
             }
     
@@ -249,10 +249,12 @@ class UserFriendlyReportGenerator:
         """Generate detailed admin information"""
         detailed_analysis = data.get('detailed_analysis', {})
         component_scores = data.get('component_scores', {})
+        component_status = detailed_analysis.get('component_status', {})
         
         return {
             'internal_status': data.get('final_status', 'Unknown'),
             'final_score': data.get('final_score', 0),
+            'scoring_basis': detailed_analysis.get('scoring_basis', 'unknown'),
             'barcode_status': self._get_admin_status(detailed_analysis.get('barcode', {})),
             'fssai_status': self._get_admin_status(detailed_analysis.get('fssai', {})),
             'expiry_status': self._get_admin_status(detailed_analysis.get('expiry_date', {})),
@@ -260,6 +262,7 @@ class UserFriendlyReportGenerator:
             'packaging_score': component_scores.get('packaging_score', 0),
             'barcode_score': component_scores.get('barcode_score', 0),
             'ocr_score': component_scores.get('ocr_score', 0),
+            'component_status': component_status,
             'failure_reasons': data.get('failure_reasons', []),
             'processing_time': data.get('processing_time', 0)
         }
@@ -273,6 +276,8 @@ class UserFriendlyReportGenerator:
             return 'Copied'
         elif status == 'not_detected' or status == 'missing':
             return 'Not Detected'
+        elif status == 'not_computed':
+            return 'Not Computed'
         elif status == 'expired':
             return 'Expired'
         elif status == 'invalid':

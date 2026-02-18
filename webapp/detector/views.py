@@ -23,6 +23,8 @@ from .models import (CustomUser, UserProfile, FoodProduct, FoodImage,
                     Advertisement, GalleryItem, MediaItem, UserActivity, PasswordResetToken, UserFeedback)
 from .forms import CustomUserRegistrationForm, CustomUserLoginForm, UserProfileForm, CustomUserUpdateForm, MediaItemForm, AdvertisementForm, GalleryItemForm
 from .serializers import FoodProductSerializer, FoodImageSerializer
+from .validators import validate_image_upload
+from django.core.exceptions import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -431,6 +433,11 @@ class AdsUploadView(UserPassesTestMixin, TemplateView):
             duration = request.POST.get('duration')
 
             for file in files:
+                try:
+                    validate_image_upload(file)
+                except ValidationError as e:
+                    messages.error(request, f"Invalid file: {str(e)}")
+                    return self.get(request, *args, **kwargs)
                 Advertisement.objects.create(
                     title=title,
                     description=description,
@@ -474,6 +481,11 @@ class ProductGalleryView(UserPassesTestMixin, TemplateView):
             description = request.POST.get('description', '')
 
             for file in files:
+                try:
+                    validate_image_upload(file)
+                except ValidationError as e:
+                    messages.error(request, f"Invalid file: {str(e)}")
+                    return self.get(request, *args, **kwargs)
                 # Admin uploads are auto-approved, user uploads need approval
                 status = 'approved' if request.user.is_staff else 'pending'
                 GalleryItem.objects.create(
@@ -583,6 +595,13 @@ class FoodDetectorView(APIView):
             if len(images) != len(view_types):
                 return Response({'error': 'Number of images and view types must match'}, status=status.HTTP_400_BAD_REQUEST)
 
+            # Validate all images
+            for img in images:
+                try:
+                    validate_image_upload(img)
+                except ValidationError as e:
+                    return Response({'error': f'Invalid image: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+
             # Create product with user association if authenticated
             user = request.user if request.user.is_authenticated else None
             
@@ -593,7 +612,7 @@ class FoodDetectorView(APIView):
             )
 
             # Save images and prepare for analysis
-            image_data = {}
+            image_data = []
             for i, (image_file, view_type) in enumerate(zip(images, view_types)):
                 # Create FoodImage instance
                 food_image = FoodImage.objects.create(
@@ -605,7 +624,10 @@ class FoodDetectorView(APIView):
                 
                 # Read image data for ML processing
                 image_file.seek(0)
-                image_data[view_type] = image_file.read()
+                image_data.append({
+                    "view_type": view_type,
+                    "image_data": image_file.read()
+                })
                 image_file.seek(0)  # Reset pointer for Django to save the file
 
             # Process images with detailed analysis
@@ -619,14 +641,15 @@ class FoodDetectorView(APIView):
             
             # Update product with detailed analysis results
             product.final_prediction = analysis_result['final_status']
-            product.overall_confidence = analysis_result['final_score'] / 100  # Convert to 0-1 scale
+            product.overall_confidence = analysis_result.get('final_probability', analysis_result['final_score'] / 100)
             product.processing_time = analysis_result['processing_time']
             
             # Save component scores
-            product.barcode_score = analysis_result['component_scores']['barcode_score']
-            product.logo_score = analysis_result['component_scores']['logo_score']
-            product.ocr_score = analysis_result['component_scores']['ocr_score']
-            product.packaging_score = analysis_result['component_scores']['packaging_score']
+            component_scores = analysis_result.get('component_scores', {})
+            product.barcode_score = component_scores.get('barcode_score')
+            product.logo_score = component_scores.get('logo_score')
+            product.ocr_score = component_scores.get('ocr_score')
+            product.packaging_score = component_scores.get('packaging_score')
             product.final_score = analysis_result['final_score']
             
             # Save detailed analysis and failure reasons
@@ -654,20 +677,29 @@ class FoodDetectorView(APIView):
                 response_data = {
                     'id': product.id,
                     'redirect': 'admin',
-                    'admin_url': f'/admin-report/{product.id}/'
+                    'admin_url': f'/admin-report/{product.id}/',
+                    'analysis_basis': 'ml_probability_only',
+                    'supplemental_checks': 'not_computed'
                 }
             else:
                 # User: Redirect to simple result
                 response_data = {
                     'id': product.id,
                     'brand_name': product.brand_name,
-                    'status': 'REAL' if product.final_prediction == 'Real' else 'FAKE'
+                    'status': 'REAL' if product.final_prediction == 'Real' else 'FAKE',
+                    'analysis_basis': 'ml_probability_only',
+                    'supplemental_checks': 'not_computed'
                 }
 
             return Response(response_data, status=status.HTTP_201_CREATED)
 
         except Exception as e:
             logger.error(f"Error processing food detection request: {str(e)}")
+            if "ML model unavailable" in str(e):
+                return Response(
+                    {'error': 'Model service temporarily unavailable. Please try again later.'},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE
+                )
             return Response({'error': 'Internal server error occurred'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -770,6 +802,12 @@ class AdvertisementCreateView(AdminRequiredMixin, View):
     def post(self, request):
         form = AdvertisementForm(request.POST, request.FILES)
         if form.is_valid():
+            if 'file' in request.FILES:
+                try:
+                    validate_image_upload(request.FILES['file'])
+                except ValidationError as e:
+                    messages.error(request, f"Invalid file: {str(e)}")
+                    return render(request, 'detector/admin/advertisement_form.html', {'form': form, 'action': 'Create'})
             advertisement = form.save(commit=False)
             advertisement.uploaded_by = request.user
             advertisement.save()
@@ -790,6 +828,12 @@ class AdvertisementUpdateView(AdminRequiredMixin, View):
         advertisement = get_object_or_404(Advertisement, pk=pk)
         form = AdvertisementForm(request.POST, request.FILES, instance=advertisement)
         if form.is_valid():
+            if 'file' in request.FILES:
+                try:
+                    validate_image_upload(request.FILES['file'])
+                except ValidationError as e:
+                    messages.error(request, f"Invalid file: {str(e)}")
+                    return render(request, 'detector/admin/advertisement_form.html', {'form': form, 'action': 'Update', 'advertisement': advertisement})
             form.save()
             messages.success(request, 'Advertisement updated successfully!')
             return redirect('detector:admin_advertisements')
@@ -849,6 +893,12 @@ class MediaItemCreateView(AdminRequiredMixin, View):
     def post(self, request):
         form = MediaItemForm(request.POST, request.FILES)
         if form.is_valid():
+            if 'file' in request.FILES:
+                try:
+                    validate_image_upload(request.FILES['file'])
+                except ValidationError as e:
+                    messages.error(request, f"Invalid file: {str(e)}")
+                    return render(request, 'detector/admin/media_form.html', {'form': form, 'action': 'Create'})
             media_item = form.save(commit=False)
             media_item.uploaded_by = request.user
             media_item.save()
@@ -869,6 +919,12 @@ class MediaItemUpdateView(AdminRequiredMixin, View):
         media_item = get_object_or_404(MediaItem, pk=pk)
         form = MediaItemForm(request.POST, request.FILES, instance=media_item)
         if form.is_valid():
+            if 'file' in request.FILES:
+                try:
+                    validate_image_upload(request.FILES['file'])
+                except ValidationError as e:
+                    messages.error(request, f"Invalid file: {str(e)}")
+                    return render(request, 'detector/admin/media_form.html', {'form': form, 'action': 'Update', 'media_item': media_item})
             form.save()
             messages.success(request, 'Media item updated successfully!')
             return redirect('detector:admin_media')
@@ -943,6 +999,12 @@ class GalleryItemCreateView(AdminRequiredMixin, View):
     def post(self, request):
         form = GalleryItemForm(request.POST, request.FILES)
         if form.is_valid():
+            if 'image' in request.FILES:
+                try:
+                    validate_image_upload(request.FILES['image'])
+                except ValidationError as e:
+                    messages.error(request, f"Invalid file: {str(e)}")
+                    return render(request, 'detector/admin/gallery_form.html', {'form': form, 'action': 'Create'})
             gallery_item = form.save(commit=False)
             gallery_item.uploaded_by = request.user
             gallery_item.save()
@@ -963,6 +1025,12 @@ class GalleryItemUpdateView(AdminRequiredMixin, View):
         gallery_item = get_object_or_404(GalleryItem, pk=pk)
         form = GalleryItemForm(request.POST, request.FILES, instance=gallery_item)
         if form.is_valid():
+            if 'image' in request.FILES:
+                try:
+                    validate_image_upload(request.FILES['image'])
+                except ValidationError as e:
+                    messages.error(request, f"Invalid file: {str(e)}")
+                    return render(request, 'detector/admin/gallery_form.html', {'form': form, 'action': 'Update', 'gallery_item': gallery_item})
             form.save()
             messages.success(request, 'Gallery item updated successfully!')
             return redirect('detector:admin_gallery')
@@ -1142,11 +1210,15 @@ class AdminAnalysisReportView(AdminRequiredMixin, TemplateView):
     
     def _generate_copy_analysis(self, product):
         """Generate copy-level estimation for fake products"""
+        barcode_score = product.barcode_score if product.barcode_score is not None else 0
+        ocr_score = product.ocr_score if product.ocr_score is not None else 0
+        logo_score = product.logo_score if product.logo_score is not None else 0
+        packaging_score = product.packaging_score if product.packaging_score is not None else 0
         return {
-            'barcode_copied': product.barcode_score < 50,
-            'text_copied': 'Partial' if product.ocr_score > 30 else 'Full' if product.ocr_score > 0 else 'None',
-            'logo_copied': 'Partial' if product.logo_score > 30 else 'None',
-            'overall_similarity': max(product.logo_score, product.packaging_score)
+            'barcode_copied': barcode_score < 50,
+            'text_copied': 'Partial' if ocr_score > 30 else 'Full' if ocr_score > 0 else 'None',
+            'logo_copied': 'Partial' if logo_score > 30 else 'None',
+            'overall_similarity': max(logo_score, packaging_score)
         }
 
 class AnalysisResultView(TemplateView):

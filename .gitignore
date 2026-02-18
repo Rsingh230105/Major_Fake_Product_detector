@@ -1,202 +1,106 @@
-# Byte-compiled / optimized / DLL files
+# -------------------------
+# Python artifacts
+# -------------------------
 __pycache__/
 *.py[cod]
-*$py.class
-
-# C extensions
 *.so
-
-# Distribution / packaging
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-pip-wheel-metadata/
-share/python-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
+build/
+dist/
 
-# PyInstaller
-#  Usually these files are written by a python script from a template
-#  before PyInstaller builds the exe, so as to inject date/other infos into it.
-*.manifest
-*.spec
+# -------------------------
+# Virtual environments
+# -------------------------
+.venv/
+venv/
+env/
+ENV/
 
-# Installer logs
-pip-log.txt
-pip-delete-this-directory.txt
+# -------------------------
+# Environment and secrets
+# -------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials.json
+secrets.json
+ADMIN_CREDENTIALS.txt
 
-# Unit test / coverage reports
-htmlcov/
-.tox/
-.nox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.py,cover
-.hypothesis/
-.pytest_cache/
-
-# Translations
-*.mo
+# -------------------------
+# Django/local runtime
+# -------------------------
+db.sqlite3
+*/db.sqlite3
+db.sqlite3-journal
+*/db.sqlite3-journal
+media/
+*/media/
+staticfiles/
+*/staticfiles/
+local_settings.py
 *.pot
 
-# Django stuff:
+# -------------------------
+# Logs and temp
+# -------------------------
+logs/
+*/logs/
 *.log
-local_settings.py
-db.sqlite3
-db.sqlite3-journal
+debug.log
+tmp/
+temp/
+*.tmp
 
-# Flask stuff:
-instance/
-.webassets-cache
+# -------------------------
+# ML artifacts and datasets
+# -------------------------
+models/
+*/models/
+data/
+*/data/
+dataset/
+raw_data/
+training_data/
+processed_dataset/
+runs/
+tensorboard/
+*.h5
+*.keras
+*.tflite
+*.pb
+*.ckpt
+*.pth
+*.pt
 
-# Scrapy stuff:
-.scrapy
+# -------------------------
+# Notebook/test/cache
+# -------------------------
+.ipynb_checkpoints/
+*.ipynb
+.coverage
+htmlcov/
+.pytest_cache/
+.tox/
 
-# Sphinx documentation
-docs/_build/
-
-# PyBuilder
-target/
-
-# Jupyter Notebook
-.ipynb_checkpoints
-
-# IPython
-profile_default/
-ipython_config.py
-
-# pyenv
-.python-version
-
-# pipenv
-#   According to pypa/pipenv#598, it is recommended to include Pipfile.lock in version control.
-#   However, in case of collaboration, if having platform-specific dependencies or dependencies
-#   having no cross-platform support, pipenv may install dependencies that don't work, or not
-#   install all needed dependencies.
-#Pipfile.lock
-
-# PEP 582; used by e.g. github.com/David-OConnor/pyflow
-__pypackages__/
-
-# Celery stuff
-celerybeat-schedule
-celerybeat.pid
-
-# SageMath parsed files
-*.sage.py
-
-# Environments
-.env
-.venv
-env/
-venv/
-ENV/
-env.bak/
-venv.bak/
-
-# Spyder project settings
-.spyderproject
-.spyproject
-
-# Rope project settings
-.ropeproject
-
-# mkdocs documentation
-/site
-
-# mypy
-.mypy_cache/
-.dmypy.json
-dmypy.json
-
-# Pyre type checker
-.pyre/
-
-# IDEs
+# -------------------------
+# IDE/OS/editor
+# -------------------------
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
-
-# OS generated files
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
 Thumbs.db
+*.bak
 
-# Project specific exclusions
-# Database files
-*.sqlite3
-*.db
-
-# Media files and uploads
-media/
-staticfiles/
-static/media/
-
-# ML model files (large binaries)
-*.h5
-*.hdf5
-*.pb
-*.tflite
-*.onnx
-models/
-
-# Training data (if large)
-data/training_data/
-
-# Logs
-logs/
-*.log
-
-# Temporary files
-tmp/
-temp/
-
-# Secrets and credentials
-secrets.json
-credentials.json
-*.env.local
-.env.*.local
-
-# Internal documentation (development only)
-ADMIN_CREDENTIALS.txt
-COMPLETION_SUMMARY.md
-PROJECT_STATUS_REPORT.txt
-TERMINAL_FIX.md
-TERMINAL_ISSUE_RESOLVED.md
-
-# Local development scripts
-PUSH_TO_GITHUB.bat
-run_server.bat
-*.bat
-
-# Build artifacts
-*.tar.gz
-*.zip
-
-# Node.js (if any frontend build)
-node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
+# -------------------------
+# Heavy local media
+# -------------------------
+*.mp4
+*.avi
+*.mov
+*.mkv
